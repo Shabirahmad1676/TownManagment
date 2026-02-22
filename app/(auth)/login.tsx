@@ -65,10 +65,10 @@ export default function LoginScreen() {
 
                 <Button
                     mode="text"
-                    onPress={() => Alert.alert("Contact Admin", "Please contact the town office to create an account.")}
+                    onPress={() => router.push('/(auth)/signup')}
                     style={{ marginTop: 16 }}
                 >
-                    Need an account?
+                    Need an account? Sign Up
                 </Button>
             </Surface>
         </View>

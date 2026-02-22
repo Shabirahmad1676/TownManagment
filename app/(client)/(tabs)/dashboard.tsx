@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react'
-import { View, FlatList, StyleSheet, RefreshControl, ScrollView } from 'react-native'
-import { Card, Text, Button, ProgressBar, useTheme, ActivityIndicator, Divider } from 'react-native-paper'
+import { View, FlatList, StyleSheet, RefreshControl, Alert } from 'react-native'
+import { Card, Text, Button, ProgressBar, useTheme, ActivityIndicator, Divider, IconButton } from 'react-native-paper'
 import { supabase } from '../../../lib/supabase'
 import { useAuth } from '../../../context/auth'
+import { useRouter } from 'expo-router'
 
 type MyPlot = {
     id: string
@@ -10,27 +11,44 @@ type MyPlot = {
     town_name: string
     size_marla: number
     total_price: number
-    paid_amount: number // Calculated
+    paid_amount: number
     installments: any[]
 }
 
 export default function DashboardScreen() {
-    const { user } = useAuth()
+    const { user, signOut } = useAuth()
     const [myPlots, setMyPlots] = useState<MyPlot[]>([])
     const [loading, setLoading] = useState(true)
     const theme = useTheme()
+    const router = useRouter()
+
+    const handleLogout = () => {
+        Alert.alert(
+            'Logout',
+            'Are you sure you want to logout?',
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Logout',
+                    style: 'destructive',
+                    onPress: async () => {
+                        await signOut()
+                        router.replace('/(auth)/login')
+                    }
+                }
+            ]
+        )
+    }
 
     const fetchData = async () => {
         if (!user) return
         setLoading(true)
 
-        // 1. Fetch my plots (Sold status)
-        // Note: Ideally we join installments or fetch them separately.
         const { data: plots, error } = await supabase
             .from('plots')
             .select(`
                 *,
-                installments (
+                plot_installments (
                     id, 
                     amount, 
                     status, 
@@ -43,16 +61,15 @@ export default function DashboardScreen() {
         if (error) {
             console.error(error)
         } else {
-            // Process data to calculate progress
             const processed = plots?.map((plot: any) => {
-                const totalPaid = plot.installments
+                const totalPaid = plot.plot_installments
                     .filter((i: any) => i.status === 'Paid')
                     .reduce((sum: number, i: any) => sum + Number(i.amount), 0)
 
                 return {
                     ...plot,
                     paid_amount: totalPaid,
-                    installments: plot.installments
+                    installments: plot.plot_installments
                 }
             })
             setMyPlots(processed || [])
@@ -68,7 +85,6 @@ export default function DashboardScreen() {
         const progress = item.total_price > 0 ? item.paid_amount / item.total_price : 0
         const percent = Math.round(progress * 100)
 
-        // Find next due
         const pending = item.installments
             ?.filter((i: any) => i.status === 'Pending' || i.status === 'Overdue')
             .sort((a: any, b: any) => new Date(a.due_date).getTime() - new Date(b.due_date).getTime())
@@ -124,6 +140,12 @@ export default function DashboardScreen() {
         <View style={styles.container}>
             <View style={styles.header}>
                 <Text variant="headlineMedium" style={{ color: theme.colors.primary, fontWeight: 'bold' }}>My Dashboard</Text>
+                <IconButton
+                    icon="logout"
+                    size={24}
+                    iconColor={theme.colors.error}
+                    onPress={handleLogout}
+                />
             </View>
 
             {loading ? (
@@ -155,6 +177,9 @@ const styles = StyleSheet.create({
         padding: 16,
     },
     header: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
         marginBottom: 16,
         marginTop: 20
     },

@@ -20,7 +20,17 @@ export default function ClientLayout() {
                     tabBarIcon: ({ color }) => <MaterialCommunityIcons name="view-dashboard" size={24} color={color} />,
                 }}
             />
+
             {/* Hide internal detail screens if they are in this group, or move them out */}
+            <Tabs.Screen
+                name="plot/[id]"
+                options={{
+                    // This hides the tab button
+                    href: null,
+                    // This hides the header on the detail screen itself (optional)
+                    headerShown: false,
+                }}
+            />
         </Tabs>
     )
 }
